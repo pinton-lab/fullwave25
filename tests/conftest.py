@@ -9,6 +9,7 @@ import pytest
 
 import fullwave
 from fullwave.ultra import backend
+from tests.solver.stand_in_binary import RELEASE_VERSION_TEXT
 
 SHAPE = (40, 32)
 N_TIC = 30
@@ -52,6 +53,7 @@ def solver_arguments(tmp_path):
         binary_path = tmp_path / "bench_2d_batch"
         binary_path.write_bytes(
             b"\x00junk nTzero.dat nszero0.dat soft_source.dat ncoords_add.dat \x00"
+            + RELEASE_VERSION_TEXT
         )
         defaults = {
             "use_ultra": True,

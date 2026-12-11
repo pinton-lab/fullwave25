@@ -5,6 +5,7 @@ import pytest
 
 import fullwave
 from fullwave.solver import solver as solver_module
+from tests.solver.stand_in_binary import RELEASE_VERSION_TEXT
 
 
 def _build_solver(
@@ -66,7 +67,7 @@ def _gpu_log_calls(mock_logger):
 @pytest.fixture(autouse=True)
 def _patch_binary(monkeypatch, tmp_path_factory):
     binary = tmp_path_factory.mktemp("bins") / "fullwave2_2d_n_relax_multi_gpu"
-    binary.touch()
+    binary.write_bytes(RELEASE_VERSION_TEXT)
     monkeypatch.setattr(
         solver_module,
         "_retrieve_fullwave_simulation_path",

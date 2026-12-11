@@ -7,6 +7,7 @@ import fullwave
 import fullwave.solver.solver as solver_module
 from fullwave.solver import launcher as launcher_module
 from fullwave.transducer import Transducer, TransducerGeometry
+from tests.solver.stand_in_binary import RELEASE_VERSION_TEXT
 
 DRIVE_STEPS = 12
 
@@ -15,7 +16,7 @@ DRIVE_STEPS = 12
 def binary(tmp_path, monkeypatch):
     """Return a stand-in solver binary whose bytes name hold_source.dat."""
     path = tmp_path / "fullwave2_2d_n_relax_multi_gpu_cuda129"
-    path.write_bytes(b"reads hold_source.dat")
+    path.write_bytes(RELEASE_VERSION_TEXT + b"reads hold_source.dat")
     monkeypatch.setattr(
         solver_module,
         "_retrieve_fullwave_simulation_path",

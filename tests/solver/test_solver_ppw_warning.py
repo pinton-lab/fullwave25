@@ -7,12 +7,13 @@ import pytest
 import fullwave
 from fullwave.solver import launcher as launcher_module
 from fullwave.solver import solver as solver_module
+from tests.solver.stand_in_binary import RELEASE_VERSION_TEXT
 
 
 @pytest.fixture(autouse=True)
 def _patched_binary(tmp_path, monkeypatch):
     binary_path = tmp_path / "fullwave_binary"
-    binary_path.touch()
+    binary_path.write_bytes(RELEASE_VERSION_TEXT)
     monkeypatch.setattr(
         solver_module,
         "_retrieve_fullwave_simulation_path",

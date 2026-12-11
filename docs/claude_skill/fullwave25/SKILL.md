@@ -118,7 +118,7 @@ Build and check a new simulation at a low `f0`, then raise it. The grid spacing 
 - **Source type.** `"soft"` adds the signal to the field; `"hard"` assigns it for the whole run, so the source cells reflect after the drive ends; `"hard_released_after"` assigns it while the drive plays.
 - **Signal processing is a choice.** `run` returns the unfiltered `sensor_output`. Filtering (`highpass_cutoff_mhz`, `bandpass_cutoff_mhz`) and the dynamic range of a B-mode image are decisions to state, not defaults to add without saying so.
 - **Duration and pulse.** Set `duration` to cover the round trip: `2 * depth / c0` for echoes from the bottom of the domain, plus the pulse length. The pulse is set by its center frequency, its number of cycles and its peak pressure (`ncycles` and `p0` of `gaussian_modulated_sinusoidal_signal`, or `fullwave.Pulse(pressure=..., cycles=...)` for a transducer). With `beta = 0` the simulation is linear and the peak pressure only scales the output; with `beta > 0` the peak pressure sets the strength of the nonlinear effects, so give it a physical value.
-- **Reproducibility.** Pin the fullwave25 version in your environment. The solver binaries come from the release pinned in the package (`BINARY_RELEASE_TAG`); `FULLWAVE25_BINARY_TAG` selects another release. Fix the seeds of every random generator (scatterers, phantoms).
+- **Reproducibility.** Pin the fullwave25 version in your environment. The solver binaries come from the release pinned in the package (`BINARY_RELEASE_TAG`); `FULLWAVE25_BINARY_TAG` selects another release. Tags older than `MINIMUM_BINARY_RELEASE` are refused when the Solver starts. Fix the seeds of every random generator (scatterers, phantoms).
 
 ## Air
 

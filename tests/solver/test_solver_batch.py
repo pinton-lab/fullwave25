@@ -10,6 +10,7 @@ import fullwave
 from fullwave.solver import launcher as launcher_module
 from fullwave.solver import solver as solver_module
 from fullwave.utils.gpu_memory import GPU_MEMORY_FRACTION, GPU_MEMORY_RESERVE_BYTES
+from tests.solver.stand_in_binary import RELEASE_VERSION_TEXT
 
 N_FRAMES = 3
 
@@ -56,7 +57,7 @@ def _build_solver(tmp_path: Path, binary_name: str | None) -> fullwave.Solver:
     binary = None
     if binary_name is not None:
         binary = tmp_path / binary_name
-        binary.touch()
+        binary.write_bytes(RELEASE_VERSION_TEXT)
     return fullwave.Solver(
         work_dir=tmp_path / "work",
         grid=grid,
@@ -338,7 +339,7 @@ def default_binary_solver(tmp_path, monkeypatch):
         name = f"fullwave2_2d_n_relax_multi_gpu{'_batch' if batch else ''}_cuda124"
         binary = tmp_path / "bins" / name
         binary.parent.mkdir(exist_ok=True)
-        binary.touch()
+        binary.write_bytes(RELEASE_VERSION_TEXT)
         requested.append(name)
         return binary
 

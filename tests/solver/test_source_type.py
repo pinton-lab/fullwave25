@@ -5,6 +5,7 @@ import pytest
 
 import fullwave
 from fullwave.solver import source_type
+from tests.solver.stand_in_binary import RELEASE_VERSION_TEXT
 
 
 def _row_coords(shape, row=0):
@@ -289,7 +290,7 @@ def test_solver_rejects_an_unknown_source_type(tmp_path):
     )
     sensor = fullwave.Sensor(mask=np.ones(shape, dtype=bool))
     stand_in = tmp_path / "solver"
-    stand_in.write_bytes(b"")
+    stand_in.write_bytes(RELEASE_VERSION_TEXT)
     with pytest.raises(ValueError, match="source_type"):
         fullwave.Solver(
             work_dir=tmp_path,
