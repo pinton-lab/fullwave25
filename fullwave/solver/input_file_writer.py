@@ -12,7 +12,9 @@ import numpy as np
 from numpy.typing import DTypeLike, NDArray
 
 import fullwave
-from fullwave.solver.source_type import kerf_switch_step
+from fullwave.medium import split_air_cells_by_reflection
+from fullwave.partial_reflection import hold_fraction_from_reflection
+from fullwave.solver.source_type import kerf_switch_step, node_sound_speeds
 from fullwave.utils import check_functions
 from fullwave.utils.numerical import matlab_round
 
@@ -295,6 +297,7 @@ class InputFileWriter:
                 )
         self._queue_coords_write(simulation_dir / "icc.dat", self.source.incoords)
         self._save_kerf(simulation_dir, members)
+        self._save_partial_hold(simulation_dir=simulation_dir)
         self._save_drive_params(simulation_dir, members)
         self._copy_simulation_bin_file(simulation_dir)
 
@@ -1351,10 +1354,8 @@ class InputFileWriter:
             simulation_dir / "outc.dat",
             self.sensor.outcoords,
         )
-        self._queue_coords_write(
-            simulation_dir / "icczero.dat",
-            self.medium.air_coords,
-        )
+        fully_reflecting_cells, _, _ = self._air_cells_by_reflection()
+        self._queue_coords_write(simulation_dir / "icczero.dat", fully_reflecting_cells)
 
         # self._write_ic(simulation_dir / "icmat.dat", np.transpose(initial_condition_mat))
 
@@ -1419,14 +1420,47 @@ class InputFileWriter:
         self._queue_v_abs_write(np.int32, simulation_dir / "ncoordskerf.dat", self.source.n_kerf)
         self._queue_v_abs_write(np.int32, simulation_dir / "nkerf0.dat", np.array(steps))
 
+    def _air_cells_by_reflection(
+        self,
+    ) -> tuple[NDArray[np.int64], NDArray[np.int64], NDArray[np.float64]]:
+        """Return the fully and partly reflecting air cells and the strength of the latter."""
+        return split_air_cells_by_reflection(
+            air_coords=self.medium.air_coords, air_reflection=self.medium.air_reflection
+        )
+
+    def _save_partial_hold(self, *, simulation_dir: Path) -> None:
+        """Write the partly reflecting air cells and the hold fraction of each.
+
+        ``icc_partial_hold.dat`` lists the cells like ``icczero.dat``,
+        ``ncoords_partial_hold.dat`` their count and ``partial_hold.dat`` one float32 hold
+        fraction per cell, in the same order, converted from the reflection
+        ``R = -air_reflection`` with the sound speed of the cell. Files left by an earlier run
+        are removed when no cell reflects partly.
+        """
+        names = ("icc_partial_hold.dat", "ncoords_partial_hold.dat", "partial_hold.dat")
+        for name in names:
+            (simulation_dir / name).unlink(missing_ok=True)
+        _, partly_reflecting_cells, strength = self._air_cells_by_reflection()
+        if not len(partly_reflecting_cells):
+            return
+        sound_speed = node_sound_speeds(self.medium.sound_speed, partly_reflecting_cells)
+        courant = self.grid.cfl * sound_speed / self.grid.c0
+        hold_fraction = hold_fraction_from_reflection(reflection=-strength, courant=courant)
+        self._queue_coords_write(simulation_dir / "icc_partial_hold.dat", partly_reflecting_cells)
+        self._queue_v_abs_write(
+            np.int32, simulation_dir / "ncoords_partial_hold.dat", len(partly_reflecting_cells)
+        )
+        self._queue_v_abs_write(np.float32, simulation_dir / "partial_hold.dat", hold_fraction)
+
     def _save_coords_params(self, simulation_dir: Path) -> None:
+        fully_reflecting_cells, _, _ = self._air_cells_by_reflection()
         var_list = [
             ("nX", self.grid.nx),
             ("nY", self.grid.ny),
             ("nT", self.grid.nt),
             ("ncoords", self.source.n_sources),
             ("ncoordsout", self.sensor.n_sensors),
-            ("ncoordszero", self.medium.n_air),
+            ("ncoordszero", len(fully_reflecting_cells)),
             ("modT", self.sensor.sampling_modulus_time),
         ]
         n_sources_add = getattr(self.source, "n_sources_add", 0)

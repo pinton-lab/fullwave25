@@ -33,6 +33,7 @@ def create_dummy_objects():
         },
         n_relaxation_mechanisms=1,
         air_coords=np.array([[0, 0], [1, 1]], dtype=np.int64),
+        air_reflection=None,
         n_air=1,
     )
     source = SimpleNamespace(

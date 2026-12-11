@@ -372,6 +372,7 @@ class PMLBuilder:
                 else self.medium_org.lossless_coords + self.num_boundary_points
             ),
             air_coords=self.medium_org.air_coords + self.num_boundary_points,
+            air_reflection=self.medium_org.air_reflection,
             n_relaxation_mechanisms=self.medium_org.n_relaxation_mechanisms,
             n_jobs=self.medium_org.n_jobs,
             dtype=getattr(self.medium_org, "dtype", np.float64),
@@ -1868,6 +1869,7 @@ class PMLBuilderExponentialAttenuation(PMLBuilder):
             alpha_coeff=extended["alpha_coeff"],
             alpha_power=extended["alpha_power"],
             air_coords=self.medium_org.air_coords + self.num_boundary_points,
+            air_reflection=self.medium_org.air_reflection,
             n_relaxation_mechanisms=self.medium_org.n_relaxation_mechanisms,
             path_relaxation_parameters_database=self.medium_org.path_relaxation_parameters_database,
             attenuation_builder=self.medium_org.attenuation_builder,
