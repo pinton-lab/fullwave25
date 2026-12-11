@@ -138,7 +138,7 @@ medium = fullwave.Medium(
 )
 ```
 
-`air_coords=` takes the coordinates instead of a map. For the curved `c5_2v`, `transducer.make_surface_reflective_with_air()` returns the air map behind the array face. `examples/simple_plane_wave/simple_plane_wave_air.py` and `examples/wave_3d/simple_plane_wave_3d_with_air.py` scatter single air cells inside an inclusion.
+`air_coords=` takes the coordinates instead of a map; `air_reflection=` beside it gives each cell a reflection strength in (0, 1] (1 = full air cell; see "Partly reflecting air cells" in the README). For the curved `c5_2v`, `transducer.make_surface_reflective_with_air()` returns the air map behind the array face. `examples/simple_plane_wave/simple_plane_wave_air.py` and `examples/wave_3d/simple_plane_wave_3d_with_air.py` scatter single air cells inside an inclusion.
 
 ## Run in memory for speed
 

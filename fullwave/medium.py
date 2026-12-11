@@ -249,6 +249,91 @@ def _resolve_lossless_marking(
     return stored_coefficient, stored_coords
 
 
+def _resolve_air_cells(
+    *,
+    air_map: NDArray[np.int64] | None,
+    air_coords: NDArray[np.int64] | None,
+    air_reflection: NDArray[np.float64] | None,
+    is_3d: bool,
+) -> tuple[NDArray[np.int64], NDArray[np.float64] | None]:
+    """Return the air cells as ``(n_air, ndim)`` coordinates and their reflection or None.
+
+    Parameters
+    ----------
+    air_map : NDArray[np.int64] | None
+        Binary map of the air cells.
+    air_coords : NDArray[np.int64] | None
+        Coordinates of the air cells, shape [n_air, ndim].
+    air_reflection : NDArray[np.float64] | None
+        Reflection strength of each cell of ``air_coords`` in (0, 1], or None for 1 everywhere.
+    is_3d : bool
+        Whether the grid is 3D.
+
+    Returns
+    -------
+    tuple[NDArray[np.int64], NDArray[np.float64] | None]
+        The coordinates and the reflection strengths, or None when none were given.
+
+    Raises
+    ------
+    ValueError
+        When air_map and air_coords are both given, air_reflection comes without
+        air_coords, has another length, lies outside (0, 1] or is NaN, or lists a cell twice.
+
+    """
+    if air_coords is not None and air_map is not None:
+        msg = "air_map and air_coords are mutually exclusive"
+        raise ValueError(msg)
+    if air_reflection is not None and air_coords is None:
+        msg = "air_reflection needs air_coords; give the air cells as coordinates"
+        raise ValueError(msg)
+    if air_coords is not None:
+        coords = np.atleast_2d(air_coords).astype(np.int64, copy=False)
+    elif air_map is not None:
+        coords = map_to_coords(np.atleast_2d(air_map))
+    else:
+        coords = np.empty((0, 3 if is_3d else 2), dtype=np.int64)
+    if air_reflection is None:
+        return coords, None
+    reflection = np.asarray(air_reflection, dtype=np.float64)
+    if reflection.shape != (len(coords),):
+        msg = f"air_reflection must have shape [{len(coords)}], one value per air cell"
+        raise ValueError(msg)
+    if not ((reflection > 0.0) & (reflection <= 1.0)).all():
+        msg = "every air_reflection must lie in (0, 1]; 1 is a fully reflecting air cell"
+        raise ValueError(msg)
+    if len(np.unique(coords, axis=0)) != len(coords):
+        msg = "air_coords list a cell twice; give one air_reflection per cell"
+        raise ValueError(msg)
+    return coords, reflection
+
+
+def split_air_cells_by_reflection(
+    *, air_coords: NDArray[np.int64], air_reflection: NDArray[np.float64] | None
+) -> tuple[NDArray[np.int64], NDArray[np.int64], NDArray[np.float64]]:
+    """Split the air cells into fully and partly reflecting cells.
+
+    Parameters
+    ----------
+    air_coords : NDArray[np.int64]
+        The air cells, shape [n_air, ndim].
+    air_reflection : NDArray[np.float64] | None
+        The reflection strength of each cell in (0, 1], or None when every cell reflects
+        fully.
+
+    Returns
+    -------
+    tuple[NDArray[np.int64], NDArray[np.int64], NDArray[np.float64]]
+        The fully reflecting cells, the partly reflecting cells and the reflection strength
+        of each partly reflecting cell, each in the order of ``air_coords``.
+
+    """
+    if air_reflection is None:
+        return air_coords, air_coords[:0], np.empty(0, dtype=np.float64)
+    partly = air_reflection < 1.0
+    return air_coords[~partly], air_coords[partly], air_reflection[partly]
+
+
 @dataclass
 class MediumRelaxationMaps:
     """Medium class for Fullwave."""
@@ -258,6 +343,7 @@ class MediumRelaxationMaps:
     density: NDArray[np.float64]
     beta: NDArray[np.float64]
     air_coords: NDArray[np.int64]
+    air_reflection: NDArray[np.float64] | None
     relaxation_param_dict: dict[str, NDArray[np.float64]]
     relaxation_param_dict_for_fw2: dict[str, NDArray[np.float64]]
     alpha_coeff: NDArray[np.float64] | float | None
@@ -276,6 +362,7 @@ class MediumRelaxationMaps:
         lossless_coords: NDArray[np.int64] | None = None,
         air_map: NDArray[np.int64] | None = None,
         air_coords: NDArray[np.int64] | None = None,
+        air_reflection: NDArray[np.float64] | None = None,
         n_relaxation_mechanisms: int = ShippedDatabase.mechanisms,
         use_isotropic_relaxation: bool = True,
         n_jobs: int = -1,
@@ -321,6 +408,11 @@ class MediumRelaxationMaps:
         air_coords: NDArray[np.int64], optional
             Coordinate array of air positions, shape [n_air, ndim].
             Mutually exclusive with air_map.
+        air_reflection: NDArray[np.float64], optional
+            Reflection strength of each cell of air_coords in (0, 1], shape [n_air]; the
+            reflection coefficient is ``-air_reflection``. 1 is a fully reflecting air cell,
+            and None, the default, makes every cell one. A value below 1 makes a partly
+            reflecting cell (see ``fullwave.partial_reflection``). Needs air_coords.
         n_relaxation_mechanisms : int, optional
             Number of relaxation mechanisms, by default 2
         use_isotropic_relaxation : bool, optional
@@ -398,16 +490,12 @@ class MediumRelaxationMaps:
             self.density = np.atleast_2d(np.asarray(density)).astype(self.dtype, copy=False)
             self.beta = np.atleast_2d(np.asarray(beta)).astype(self.dtype, copy=False)
 
-        if air_coords is not None:
-            if air_map is not None:
-                msg = "air_map and air_coords are mutually exclusive"
-                raise ValueError(msg)
-            self.air_coords = np.atleast_2d(air_coords).astype(np.int64, copy=False)
-        elif air_map is not None:
-            self.air_coords = map_to_coords(np.atleast_2d(air_map))
-        else:
-            ndim = 3 if self.is_3d else 2
-            self.air_coords = np.empty((0, ndim), dtype=np.int64)
+        self.air_coords, self.air_reflection = _resolve_air_cells(
+            air_map=air_map,
+            air_coords=air_coords,
+            air_reflection=air_reflection,
+            is_3d=self.is_3d,
+        )
 
         self.n_jobs = n_jobs
 
@@ -953,6 +1041,7 @@ class MediumExponentialAttenuation:
     alpha_exp: NDArray[np.float64]
     beta: NDArray[np.float64]
     air_coords: NDArray[np.int64]
+    air_reflection: NDArray[np.float64] | None
 
     def __init__(
         self,
@@ -964,6 +1053,7 @@ class MediumExponentialAttenuation:
         *,
         air_map: NDArray[np.int64] | None = None,
         air_coords: NDArray[np.int64] | None = None,
+        air_reflection: NDArray[np.float64] | None = None,
         dtype: type = np.float64,
         use_gpu: bool = False,
     ) -> None:
@@ -993,6 +1083,11 @@ class MediumExponentialAttenuation:
         air_coords: NDArray[np.int64], optional
             Coordinate array of air positions, shape [n_air, ndim].
             Mutually exclusive with air_map.
+        air_reflection: NDArray[np.float64], optional
+            Reflection strength of each cell of air_coords in (0, 1], shape [n_air]; the
+            reflection coefficient is ``-air_reflection``. 1 is a fully reflecting air cell,
+            and None, the default, makes every cell one. A value below 1 makes a partly
+            reflecting cell (see ``fullwave.partial_reflection``). Needs air_coords.
         dtype : type, optional
             Data type for medium arrays. Default is np.float64.
             Use np.float32 to reduce Python-side memory usage by ~50%.
@@ -1039,16 +1134,12 @@ class MediumExponentialAttenuation:
             for name in attr_names:
                 setattr(self, name, gpu_arrays[name])
 
-        if air_coords is not None:
-            if air_map is not None:
-                msg = "air_map and air_coords are mutually exclusive"
-                raise ValueError(msg)
-            self.air_coords = np.atleast_2d(air_coords).astype(np.int64, copy=False)
-        elif air_map is not None:
-            self.air_coords = map_to_coords(np.atleast_2d(air_map))
-        else:
-            ndim = 3 if self.is_3d else 2
-            self.air_coords = np.empty((0, ndim), dtype=np.int64)
+        self.air_coords, self.air_reflection = _resolve_air_cells(
+            air_map=air_map,
+            air_coords=air_coords,
+            air_reflection=air_reflection,
+            is_3d=self.is_3d,
+        )
 
         self.check_fields()
 
@@ -1207,6 +1298,7 @@ class Medium:
     alpha_power: NDArray[np.float64]
     beta: NDArray[np.float64]
     air_coords: NDArray[np.int64]
+    air_reflection: NDArray[np.float64] | None
     attenuation_builder: str = "lookup"
 
     def __init__(
@@ -1220,6 +1312,7 @@ class Medium:
         *,
         air_map: NDArray[np.int64] | None = None,
         air_coords: NDArray[np.int64] | None = None,
+        air_reflection: NDArray[np.float64] | None = None,
         path_relaxation_parameters_database: Path = ShippedDatabase.table,
         path_invalid_cells: Path | None = None,
         n_relaxation_mechanisms: int = ShippedDatabase.mechanisms,
@@ -1262,6 +1355,11 @@ class Medium:
         air_coords: NDArray[np.int64], optional
             Coordinate array of air positions, shape [n_air, ndim].
             Mutually exclusive with air_map.
+        air_reflection: NDArray[np.float64], optional
+            Reflection strength of each cell of air_coords in (0, 1], shape [n_air]; the
+            reflection coefficient is ``-air_reflection``. 1 is a fully reflecting air cell,
+            and None, the default, makes every cell one. A value below 1 makes a partly
+            reflecting cell (see ``fullwave.partial_reflection``). Needs air_coords.
         path_relaxation_parameters_database : Path, optional
             Path to the relaxation parameters database.
         path_invalid_cells : Path, optional
@@ -1372,16 +1470,12 @@ class Medium:
             for name in attr_names:
                 setattr(self, name, gpu_arrays[name])
 
-        if air_coords is not None:
-            if air_map is not None:
-                msg = "air_map and air_coords are mutually exclusive"
-                raise ValueError(msg)
-            self.air_coords = np.atleast_2d(air_coords).astype(np.int64, copy=False)
-        elif air_map is not None:
-            self.air_coords = map_to_coords(np.atleast_2d(air_map))
-        else:
-            ndim = 3 if self.is_3d else 2
-            self.air_coords = np.empty((0, ndim), dtype=np.int64)
+        self.air_coords, self.air_reflection = _resolve_air_cells(
+            air_map=air_map,
+            air_coords=air_coords,
+            air_reflection=air_reflection,
+            is_3d=self.is_3d,
+        )
 
         self.path_relaxation_parameters_database = path_relaxation_parameters_database
         self.path_invalid_cells = path_invalid_cells
@@ -1714,6 +1808,7 @@ class Medium:
             relaxation_param_dict=relaxation_param_dict,
             alpha_coeff=self.alpha_coeff,
             air_coords=self.air_coords,
+            air_reflection=self.air_reflection,
             n_relaxation_mechanisms=self.n_relaxation_mechanisms,
             use_isotropic_relaxation=self.use_isotropic_relaxation,
             n_jobs=self.n_jobs,
@@ -1773,6 +1868,7 @@ class Medium:
             alpha_exp=alpha_exp,
             beta=self.beta,
             air_coords=self.air_coords,
+            air_reflection=self.air_reflection,
             dtype=self.dtype,
             use_gpu=self.use_gpu,
         )

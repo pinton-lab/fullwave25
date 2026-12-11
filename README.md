@@ -150,6 +150,16 @@ Start the tissue at the face (for an `AbdominalWallDomain`, pass `start_depth=tr
 
 Pass `source_type=` to `Transducer.l7_4`, `c5_2v`, `p4_1c` or `fullwave.Solver`.
 
+### Partly reflecting air cells
+
+An air cell reflects fully. Give `air_reflection`, one value in (0, 1] per cell of `air_coords`, to make a cell reflect only part of a wave. A sheet of such cells one cell thick reflects a normal plane wave with the coefficient `R = -air_reflection`. The value 1, and the default `None`, keep a full air cell. It works on 2D and 3D grids.
+
+```python
+medium = fullwave.Medium(..., air_coords=cells, air_reflection=np.full(len(cells), 0.3))
+```
+
+A value below 1 needs the binaries of `fullwave_bin_v1.10` or later.
+
 ### Transmit batches
 
 A transmit sequence on one medium, such as plane wave angles, focused lines or synthetic aperture elements, can run as a batch: several transmits in one simulation, which is faster than one `run` per transmit. The transmits of a batch share the medium, the sensor and the source positions, and differ only in their signals; the transmits of one transducer satisfy this.

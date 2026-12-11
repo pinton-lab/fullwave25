@@ -42,6 +42,7 @@ from .binary_markers import (
     KERF_MARKER,
     binary_has_marker,
     check_binary_holds_kerf,
+    check_binary_holds_partial_cells,
     check_binary_holds_source,
 )
 from .cuda_utils import get_cuda_architecture, retrieve_cuda_version
@@ -56,6 +57,12 @@ DEFAULT_MAX_MEMBERS_PER_RUN = 32
 
 # The smallest points per wavelength (ppw) the relaxation attenuation model is validated for.
 MIN_VALIDATED_PPW_RELAXATION = 8
+
+
+def _has_partly_reflecting_air(*, medium: fullwave.Medium) -> bool:
+    """Return whether an air cell of ``medium`` has an air_reflection below 1."""
+    reflection = medium.air_reflection
+    return reflection is not None and bool((reflection < 1.0).any())
 
 
 def _split_evenly(members: list, largest: int) -> list[list]:
@@ -886,7 +893,7 @@ class Solver:
                 use_exponential_attenuation=use_exponential_attenuation,
             )
             logger.info("source_type=%s, the source is driven by addition", source_type)
-        self._check_binary_holds_source_and_kerf(path_fullwave_simulation_bin)
+        self._check_binary_reads_the_run_inputs(binary=path_fullwave_simulation_bin)
 
         if sensor is not None:
             self.sensor = sensor
@@ -964,6 +971,12 @@ class Solver:
         binary_name = binary.BINARY_NAME_3D if grid.is_3d else binary.BINARY_NAME_2D
         ultra_binary = binary.resolve_binary(path_fullwave_simulation_bin, name=binary_name)
         self._check_input(grid, medium, source, sensor, transducer, ultra_binary)
+        if _has_partly_reflecting_air(medium=medium):
+            error_msg = (
+                "an air_reflection below 1 is not read by the use_ultra=True backend; run it "
+                "with use_ultra=False"
+            )
+            raise ValueError(error_msg)
         if transducer is not None:
             self._drops_transducer_kerf = self._transducer_kerf_is_dropped(
                 transducer=transducer, binary=ultra_binary, source_type=options["source_type"]
@@ -1774,7 +1787,7 @@ class Solver:
             )
             per_run = self._members_per_run(len(members), max_members_per_run, sensor)
             binary = self._batch_binary() if per_run > 1 else self.path_fullwave_simulation_bin
-            self._check_binary_holds_source_and_kerf(binary)
+            self._check_binary_reads_the_run_inputs(binary=binary)
             runs = _split_evenly(members, per_run)
             logger.info(
                 "Running %d transmits as %d simulation(s) of up to %d transmits.",
@@ -2011,8 +2024,8 @@ class Solver:
             raise ValueError(error_msg)
         return Path(self.path_fullwave_simulation_bin)
 
-    def _check_binary_holds_source_and_kerf(self, binary: Path) -> None:
-        """Refuse a binary that cannot hold the hard source or the kerf, when the run needs it.
+    def _check_binary_reads_the_run_inputs(self, *, binary: Path) -> None:
+        """Refuse a binary that cannot hold the source, the kerf or partly reflecting air cells.
 
         Parameters
         ----------
@@ -2029,6 +2042,8 @@ class Solver:
             check_binary_holds_source(binary)
         if self.source.n_kerf:
             check_binary_holds_kerf(binary)
+        if _has_partly_reflecting_air(medium=self.medium):
+            check_binary_holds_partial_cells(binary)
 
     @contextlib.contextmanager
     def _binary_in_use(self, binary: Path) -> Iterator[None]:

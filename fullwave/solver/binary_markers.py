@@ -7,6 +7,7 @@ from typing import NamedTuple
 
 HOLD_SOURCE_MARKER = b"hold_source.dat"
 KERF_MARKER = b"nkerf0.dat"
+PARTIAL_HOLD_MARKER = b"ncoords_partial_hold.dat"
 DEFAULT_FIX = "rebuild the binary, or set FULLWAVE25_BINARY_TAG to the release that has it"
 
 
@@ -16,6 +17,10 @@ class HoldSourceUnsupportedError(RuntimeError):
 
 class KerfUnsupportedError(RuntimeError):
     """Raised when the binary cannot hold the kerf cells."""
+
+
+class PartialHoldUnsupportedError(RuntimeError):
+    """Raised when the binary cannot hold the partly reflecting cells."""
 
 
 class _FileStamp(NamedTuple):
@@ -77,6 +82,32 @@ def check_binary_holds_kerf(binary: str | Path, *, fix: str = DEFAULT_FIX) -> No
         f"cells and would run with them free. Use a binary that reads it: {fix}."
     )
     raise KerfUnsupportedError(message)
+
+
+def check_binary_holds_partial_cells(binary: str | Path, *, fix: str = DEFAULT_FIX) -> None:
+    """Refuse a binary that would run the partly reflecting cells free.
+
+    Parameters
+    ----------
+    binary : str | Path
+        The solver binary.
+    fix : str, optional
+        What to do to get a binary that reads the partly reflecting cells, worded for the
+        message.
+
+    Raises
+    ------
+    PartialHoldUnsupportedError
+        When the binary does not contain ``ncoords_partial_hold.dat``.
+    """
+    if binary_has_marker(binary, marker=PARTIAL_HOLD_MARKER):
+        return
+    message = (
+        f"{Path(binary).name} does not read {PARTIAL_HOLD_MARKER.decode()}, so it cannot hold "
+        f"partly reflecting cells and would run with them free. Use a binary that reads it: "
+        f"{fix}."
+    )
+    raise PartialHoldUnsupportedError(message)
 
 
 def check_binary_holds_source(
