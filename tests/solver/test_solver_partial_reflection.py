@@ -13,6 +13,7 @@ from fullwave.partial_reflection import (
 from fullwave.solver import launcher as launcher_module
 from fullwave.solver import solver as solver_module
 from fullwave.solver.binary_markers import PartialHoldUnsupportedError
+from tests.solver.stand_in_binary import RELEASE_VERSION_TEXT
 
 N_STEPS = 100
 BINARY_BYTES = b"hold_source.dat ncoords_partial_hold.dat"
@@ -76,7 +77,7 @@ def make_solver(
     grid = medium.grid
     tmp_path.mkdir(parents=True, exist_ok=True)
     path = tmp_path / BINARY_NAME
-    path.write_bytes(binary_bytes)
+    path.write_bytes(RELEASE_VERSION_TEXT + binary_bytes)
     return fullwave.Solver(
         work_dir=tmp_path / "work",
         grid=grid,
@@ -208,7 +209,7 @@ def make_solver_3d(tmp_path, *, air_reflection, binary_bytes=BINARY_BYTES):
     signal[:, :40] = 1.0
     tmp_path.mkdir(parents=True, exist_ok=True)
     path = tmp_path / BINARY_NAME_3D
-    path.write_bytes(binary_bytes)
+    path.write_bytes(RELEASE_VERSION_TEXT + binary_bytes)
     return fullwave.Solver(
         work_dir=tmp_path / "work",
         grid=grid,
@@ -290,7 +291,9 @@ def test_a_batch_writes_the_hold_fractions(tmp_path):
 
 def test_a_batch_binary_that_does_not_read_the_files_is_refused(tmp_path):
     solver = partly_reflecting_solver(tmp_path)
-    (tmp_path / BINARY_NAME).write_bytes(b"hold_source.dat, without the partial hold file")
+    (tmp_path / BINARY_NAME).write_bytes(
+        RELEASE_VERSION_TEXT + b"hold_source.dat, without the partial hold file"
+    )
     transmits = [make_source(solver.grid), make_source(solver.grid)]
     with pytest.raises(PartialHoldUnsupportedError, match="ncoords_partial_hold.dat"):
         solver.run_batch(transmits, generate_input_only=True)

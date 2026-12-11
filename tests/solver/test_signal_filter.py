@@ -11,6 +11,7 @@ import fullwave
 from fullwave.solver.solver import Solver
 from fullwave.utils import signal_filter
 from fullwave.utils.signal_filter import apply_filter
+from tests.solver.stand_in_binary import RELEASE_VERSION_TEXT
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -270,7 +271,7 @@ def test_bandpass_gain_is_half_at_cutoffs():
 # ---------------------------------------------------------------------------
 
 
-def test_highpass_and_bandpass_raises():
+def test_highpass_and_bandpass_raises(tmp_path):
     """solver.run() must raise ValueError when both filter params are set."""
     grid = MagicMock(spec=fullwave.Grid)
     grid.is_3d = False
@@ -287,8 +288,8 @@ def test_highpass_and_bandpass_raises():
     source = MagicMock(spec=fullwave.Source)
     sensor = MagicMock(spec=fullwave.Sensor)
 
-    fake_bin = MagicMock()
-    fake_bin.exists.return_value = True
+    fake_bin = tmp_path / "fullwave_binary"
+    fake_bin.write_bytes(RELEASE_VERSION_TEXT)
 
     # Bypass __init__ entirely, just test the validation in run()
     solver = object.__new__(Solver)
@@ -320,7 +321,7 @@ def test_highpass_and_bandpass_raises():
         )
 
 
-def test_filter_requires_load_results():
+def test_filter_requires_load_results(tmp_path):
     """Passing a filter option with load_results=False must raise ValueError."""
     grid = MagicMock(spec=fullwave.Grid)
     grid.is_3d = False
@@ -350,7 +351,8 @@ def test_filter_requires_load_results():
     solver.source = source
     solver.sensor = sensor
     solver.transducer = None
-    solver.path_fullwave_simulation_bin = MagicMock()
+    solver.path_fullwave_simulation_bin = tmp_path / "fullwave_binary"
+    solver.path_fullwave_simulation_bin.write_bytes(RELEASE_VERSION_TEXT)
     solver.cuda_device_id = None
     solver.use_pml = True
     solver.save_gpu_memory = False

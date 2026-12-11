@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 import fullwave
+from tests.solver.stand_in_binary import RELEASE_VERSION_TEXT
 
 
 def _build_simple_solver(tmp_path: Path) -> fullwave.Solver:
@@ -71,7 +72,7 @@ def patched_solver(tmp_path, monkeypatch):
 
     # A real file, so the resolution never reaches the cache or the network.
     fullwave_binary_path = tmp_path / "fullwave2_2d_n_relax_multi_gpu_cuda129"
-    fullwave_binary_path.touch()
+    fullwave_binary_path.write_bytes(RELEASE_VERSION_TEXT)
 
     monkeypatch.setattr(
         solver_module,
@@ -127,7 +128,7 @@ def test_the_exponential_layer_thickness_is_refused_on_a_relaxation_run(tmp_path
     work_dir = tmp_path / "work_dir_refusal"
     work_dir.mkdir(parents=True, exist_ok=True)
     binary = tmp_path / "fullwave_solver_gpu"
-    binary.write_text("dummy simulation binary")
+    binary.write_bytes(RELEASE_VERSION_TEXT)
 
     domain_size = (1e-3, 1e-3)
     c0 = 1540

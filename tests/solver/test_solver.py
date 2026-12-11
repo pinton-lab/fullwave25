@@ -14,6 +14,7 @@ from fullwave.solver.solver import (
     _make_cuda_version_option,
     _retrieve_fullwave_simulation_path,
 )
+from tests.solver.stand_in_binary import RELEASE_VERSION_TEXT
 
 
 def test_make_cuda_version_option_gpu_mode():
@@ -532,7 +533,7 @@ def test_use_isotropic_relaxation(
 
     # A real file, so the resolution never reaches the cache or the network.
     fullwave_binary_path = tmp_path / "fullwave2_2d_n_relax_multi_gpu_cuda124"
-    fullwave_binary_path.touch()
+    fullwave_binary_path.write_bytes(RELEASE_VERSION_TEXT)
     monkeypatch.setattr(
         sovler_module,
         "_retrieve_fullwave_simulation_path",

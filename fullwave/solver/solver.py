@@ -45,6 +45,7 @@ from .binary_markers import (
     check_binary_holds_partial_cells,
     check_binary_holds_source,
 )
+from .binary_version import check_binary_version
 from .cuda_utils import get_cuda_architecture, retrieve_cuda_version
 from .utils import load_dat_data
 
@@ -795,6 +796,7 @@ class Solver:
             path_fullwave_simulation_bin = ensure_binary(local_path)
         else:
             check_functions.check_path_exists(path_fullwave_simulation_bin)
+        check_binary_version(path_fullwave_simulation_bin)
 
         self._check_input(
             grid,
@@ -1439,6 +1441,13 @@ class Solver:
         # pml setup
         message = f"Starting Fullwave 2.5 v{fullwave.__version__}..."
         logger.info(message)
+        binary_version = check_binary_version(self.path_fullwave_simulation_bin)
+        logger.info(
+            "Solver binary %s version %s commit %s",
+            Path(self.path_fullwave_simulation_bin).name,
+            binary_version.version,
+            binary_version.commit,
+        )
 
         message = f"simulation settings overview: \n{self!s}"
         logger.debug(message)
@@ -1787,6 +1796,7 @@ class Solver:
             )
             per_run = self._members_per_run(len(members), max_members_per_run, sensor)
             binary = self._batch_binary() if per_run > 1 else self.path_fullwave_simulation_bin
+            check_binary_version(binary)
             self._check_binary_reads_the_run_inputs(binary=binary)
             runs = _split_evenly(members, per_run)
             logger.info(

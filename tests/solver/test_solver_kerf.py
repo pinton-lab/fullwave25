@@ -9,6 +9,7 @@ import fullwave
 from fullwave.solver import launcher as launcher_module
 from fullwave.solver import solver as solver_module
 from fullwave.solver.binary_markers import KerfUnsupportedError
+from tests.solver.stand_in_binary import RELEASE_VERSION_TEXT
 
 N_STEPS = 100
 KERF_ROW_OFFSET = 1
@@ -58,7 +59,7 @@ def make_transmit(grid, *, drive_end, kerf=True):
 def make_solver(tmp_path, *, binary_bytes, binary_name, source=None, transducer=None):
     grid = make_grid() if transducer is None else transducer.grid
     path = tmp_path / binary_name
-    path.write_bytes(binary_bytes)
+    path.write_bytes(RELEASE_VERSION_TEXT + binary_bytes)
     shape = (grid.nx, grid.ny)
     return fullwave.Solver(
         work_dir=tmp_path / "work",
@@ -150,7 +151,7 @@ def test_an_explicit_source_with_kerf_is_refused_for_a_source_type_that_cannot_h
     tmp_path, source_type
 ):
     path = tmp_path / "fullwave2_2d_n_relax_multi_gpu_batch"
-    path.write_bytes(b"hold_source.dat nkerf0.dat")
+    path.write_bytes(RELEASE_VERSION_TEXT + b"hold_source.dat nkerf0.dat")
     grid = make_grid()
     with pytest.raises(ValueError, match=f"not {source_type!r}"):
         fullwave.Solver(
@@ -253,7 +254,8 @@ def default_binary_kerf_solver(tmp_path, monkeypatch):
                 tmp_path / "bins" / f"fullwave2_2d_n_relax_multi_gpu{'_batch' if batch else ''}"
             )
             binary.parent.mkdir(exist_ok=True)
-            binary.write_bytes(b"hold_source.dat nkerf0.dat" if reads_kerf else b"hold_source.dat")
+            markers = b"hold_source.dat nkerf0.dat" if reads_kerf else b"hold_source.dat"
+            binary.write_bytes(RELEASE_VERSION_TEXT + markers)
             return binary
 
         monkeypatch.setattr(solver_module, "_retrieve_fullwave_simulation_path", fake_path)

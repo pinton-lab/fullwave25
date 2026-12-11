@@ -11,7 +11,8 @@ Binaries are versioned independently from the Python package — update
 ``BINARY_RELEASE_TAG`` only when new binaries are published.
 
 The release tag can be overridden at runtime with the environment variable
-``FULLWAVE25_BINARY_TAG`` (e.g. ``export FULLWAVE25_BINARY_TAG=fullwave_bin_v1.4``).
+``FULLWAVE25_BINARY_TAG`` (e.g. ``export FULLWAVE25_BINARY_TAG=fullwave_bin_v1.10``).
+Tags older than ``MINIMUM_BINARY_RELEASE`` are refused when the Solver starts.
 """
 
 import logging
@@ -31,7 +32,8 @@ CACHE_DIR = Path.home() / ".cache" / "fullwave25" / "bins"
 
 # Pinned release tag for the solver binaries.
 # Update this only when new binaries are uploaded to a GitHub release.
-BINARY_RELEASE_TAG = "fullwave_bin_v1.9"
+BINARY_RELEASE_TAG = "fullwave_bin_v1.10"
+MINIMUM_BINARY_RELEASE = "fullwave_bin_v1.10"
 
 _CERTIFICATE_HELP = (
     "Python does not trust the certificate it received for github.com. "
